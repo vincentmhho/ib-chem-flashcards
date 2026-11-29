@@ -11,6 +11,7 @@ const params = new URLSearchParams(location.search);
 const DEMO = params.has('demo');
 let DATA, CARDS = new Map(), DECKS = new Map();
 let state = null, savedAt = null, unsub = null;
+let viewing = STUDENT_UID; // the parent can switch to their own progress
 
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const plain = (s) => String(s ?? '').replace(/\*\*/g, '').replace(/\{\{(.+?)\}\}/g, '[$1]');
@@ -70,14 +71,15 @@ function showLogin(msg = '') {
 }
 async function watch() {
   root.innerHTML = '<p class="loading">Loading live progress…</p>';
-  unsub = await sync.watchState(STUDENT_UID, (s, at) => { state = s ? C.normalizeState(s) : null; savedAt = at; render(); },
+  unsub?.();
+  unsub = await sync.watchState(viewing, (s, at) => { state = s ? C.normalizeState(s) : null; savedAt = at; render(); },
     (err) => { root.innerHTML = `<div class="card"><h2>Couldn’t read progress</h2><p class="muted">${esc(err.code || err.message)}</p></div>`; });
 }
 
 // ---------- render ----------
 function render() {
   if (!state) {
-    root.innerHTML = `${headerHtml()}<div class="card"><h2>No progress yet</h2><p class="muted">Once your son signs in to ChemQuest on his phone and answers a card, his progress will appear here live.</p></div>`;
+    root.innerHTML = `${headerHtml()}<div class="card"><h2>No progress yet</h2><p class="muted">${viewing === STUDENT_UID ? 'Once your son signs in to ChemQuest on his phone and answers a card, his progress will appear here live.' : 'Sign in to the ChemQuest app with your parent account and answer a card to see your own progress here.'}</p></div>`;
     bindHeader(); return;
   }
   const t = today();
@@ -128,9 +130,12 @@ function headerHtml() {
   const fresh = savedAt && Date.now() - savedAt.getTime() < 36 * 3600e3;
   return `<div class="head"><div><h1>${esc(state?.nickname || 'ChemQuest')}: progress</h1>
     <div class="live"><span class="dot ${fresh ? '' : 'stale'}"></span>${DEMO ? 'Demo data' : 'Live'} · last sync ${savedAt ? ago(savedAt.getTime()) : '–'}</div></div>
-    ${DEMO ? '' : '<button class="btn" id="so">Sign out</button>'}</div>`;
+    ${DEMO ? '' : `<div class="seg" role="group" aria-label="Whose progress"><button class="${viewing === STUDENT_UID ? 'on' : ''}" data-v="${STUDENT_UID}">Son</button><button class="${viewing === PARENT_UID ? 'on' : ''}" data-v="${PARENT_UID}">Me</button></div><button class="btn" id="so">Sign out</button>`}</div>`;
 }
-function bindHeader() { $('#so')?.addEventListener('click', async () => { unsub?.(); await sync.signOut(); showLogin(); }); }
+function bindHeader() {
+  $('#so')?.addEventListener('click', async () => { unsub?.(); await sync.signOut(); showLogin(); });
+  root.querySelectorAll('.seg button').forEach((b) => b.addEventListener('click', () => { if (b.dataset.v !== viewing) { viewing = b.dataset.v; state = null; watch(); } }));
+}
 const tile = (label, value, note) => `<div class="tile"><div class="label">${label}</div><div class="value">${value}</div><div class="note">${note}</div></div>`;
 
 function sumDays(t, from, to) {

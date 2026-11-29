@@ -126,6 +126,14 @@ test('merge keeps the newest answer per card and never loses XP or badges', () =
   assert.equal(C.mergeStates(a, null).xp, 999);
 });
 
+test('reset (newer epoch) wins a merge in both directions, even against newer progress', () => {
+  const old = C.newState(); C.recordAnswer(old, card('sol-01'), true, { today: T0 }); old.xp = 5000; old.badges.first = 1; old.updatedAt = 9e12;
+  const fresh = C.newState(); fresh.epoch = 1000; fresh.updatedAt = 2000;
+  for (const m of [C.mergeStates(old, fresh), C.mergeStates(fresh, old)]) {
+    assert.equal(m.xp, 0); assert.deepEqual(m.cards, {}); assert.deepEqual(m.badges, {}); assert.equal(m.epoch, 1000);
+  }
+});
+
 test('typed answers ignore case, spaces, super/subscripts and degree signs', () => {
   const cr = card('ec-04');
   for (const ok of ['[Ar] 4s¹ 3d⁵', '[ar]4s13d5', '[Ar] 3d5 4s1']) assert.ok(C.checkTyped(cr, ok), ok);

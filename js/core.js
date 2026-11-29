@@ -15,6 +15,7 @@ export function daysToExam(today) { return diffDays(today, EXAM_DATE); }
 export function newState() {
   return {
     v: 1, nickname: '', createdAt: Date.now(), updatedAt: 0,
+    epoch: 0,           // set to the reset time by "Reset all progress"; a newer epoch always wins a merge
     xp: 0,
     cards: {},          // id -> { b: box, d: due day, n: seen, c: correct, w: wrong, t: last ts }
     log: {},            // day -> { r: answers, c: correct, n: new, x: xp, s: seconds, g: goal met, q0: queue at first open }
@@ -41,6 +42,7 @@ export function mergeStates(a, b) {
   if (!a) return b ? normalizeState(b) : null;
   if (!b) return normalizeState(a);
   const A = normalizeState(a), B = normalizeState(b);
+  if ((A.epoch || 0) !== (B.epoch || 0)) return clone((A.epoch || 0) > (B.epoch || 0) ? A : B); // a reset discards older progress everywhere
   const newer = A.updatedAt >= B.updatedAt ? A : B;
   const older = newer === A ? B : A;
   const m = clone(newer);

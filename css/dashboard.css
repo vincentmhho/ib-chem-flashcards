@@ -41,6 +41,10 @@ button, input { font: inherit; color: inherit; }
 .btn { padding: 8px 14px; border-radius: 10px; border: 1px solid var(--border); background: var(--surface); cursor: pointer; }
 .btn.primary { background: var(--accent); color: #fff; border-color: transparent; }
 .card { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 18px; margin-bottom: 16px; }
+.head > .seg { margin-left: auto; }
+.seg { display: inline-flex; border: 1px solid var(--border); border-radius: 10px; overflow: hidden; }
+.seg button { padding: 8px 14px; border: 0; background: var(--surface); cursor: pointer; }
+.seg button.on { background: var(--accent); color: #fff; }
 .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
 .grid2 > .card { margin-bottom: 0; }
 @media (max-width: 760px) { .grid2 { grid-template-columns: 1fr; } }

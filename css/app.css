@@ -204,6 +204,10 @@ input:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
 .toggle i { position: absolute; top: 3px; left: 3px; width: 24px; height: 24px; border-radius: 50%; background: #fff; transition: transform 0.2s; }
 .toggle.on { background: var(--good); }
 .toggle.on i { transform: translateX(22px); }
+.danger { border-color: rgba(248, 113, 113, 0.25); }
+.resetform { display: flex; flex-direction: column; gap: 10px; }
+.resetform p { margin: 0; }
+a.btn { color: var(--text); text-decoration: none; }
 .install ol { margin: 0 0 8px; padding-left: 20px; }
 .install li { margin: 4px 0; }
 .shareicon { display: inline-block; padding: 0 4px; border: 1px solid var(--muted); border-radius: 5px; font-size: 0.8rem; }

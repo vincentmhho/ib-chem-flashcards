@@ -15,8 +15,9 @@ let DATA = { decks: [], cards: [] };
 const CARDS = new Map(), DECKS = new Map();
 let uid = null, state = null;
 let tab = 'home', screen = null;        // screen: 'login' | 'onboard' | 'session' | 'summary' | 'boss' | 'bossEnd'
-let session = null, boss = null, sheet = null, loginMsg = '', busy = false;
+let session = null, boss = null, sheet = null, loginMsg = '', busy = false, resetOpen = false;
 let syncStatus = LOCAL ? 'local' : 'offline', lastSynced = null;
+let pulled = LOCAL; // never upload before we've merged with the cloud copy (protects resets and other devices' progress)
 let updateWorker = null, updateRequested = false;
 const celebrations = [];
 const today = () => C.dayKey();
@@ -47,8 +48,14 @@ function save() {
 async function pushNow() {
   clearTimeout(pushTimer);
   if (LOCAL || !uid || !state) return;
+  if (!pulled) return pullAndMerge();
   try {
     syncStatus = 'saving'; updateSyncDot();
+    // Merge with the cloud copy before writing, so a reset (or another device's progress) is never overwritten.
+    const remote = await withTimeout(sync.pullState(uid), 12000);
+    const merged = C.mergeStates(state, remote);
+    if (merged.epoch !== state.epoch) { state = merged; LS.set('cq.state.' + uid, state); if (!screen) render(); }
+    else { state = merged; LS.set('cq.state.' + uid, state); }
     await withTimeout(sync.pushState(uid, state, VERSION), 15000);
     syncStatus = 'synced'; lastSynced = Date.now();
   } catch (e) {
@@ -62,6 +69,7 @@ async function pullAndMerge() {
     const remote = await withTimeout(sync.pullState(uid), 12000);
     state = C.mergeStates(state, remote) || C.newState();
     LS.set('cq.state.' + uid, state);
+    pulled = true;
     syncStatus = 'synced'; lastSynced = Date.now();
     if (!screen) render();
     await pushNow();
@@ -128,10 +136,11 @@ function dayRollover() {
   C.refreshDay(state, t, C.buildQueue(state, DATA.cards, t).length);
   LS.set('cq.state.' + uid, state);
 }
+addEventListener('online', () => { if (state && uid && !LOCAL) (pulled ? pushNow() : pullAndMerge()); });
 document.addEventListener('visibilitychange', () => {
   if (!state) return;
   if (document.visibilityState === 'hidden') { LS.set('cq.state.' + uid, state); pushNow(); }
-  else { const before = lastDay; dayRollover(); if (before !== lastDay && !screen) render(); swReg?.update().catch(() => {}); }
+  else { if (!pulled && uid) pullAndMerge(); const before = lastDay; dayRollover(); if (before !== lastDay && !screen) render(); swReg?.update().catch(() => {}); }
 });
 
 // ---------- service worker updates ----------
@@ -305,7 +314,14 @@ function viewMe() {
       ${lastSynced ? `<p class="muted small">Last synced ${new Date(lastSynced).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</p>` : ''}
       ${LOCAL ? '' : `<div class="btnrow"><button class="btn" data-act="syncnow">Sync now</button><button class="btn ghost" data-act="signout">Sign out</button></div>`}
     </section>
+    ${uid === PARENT_UID ? `<section class="panel"><h3>👨‍🏫 Parent tools</h3><p class="muted small">Your own progress is separate from your son's.</p><a class="btn" href="dashboard.html">📊 Open parent dashboard</a></section>` : ''}
     ${!standalone && isIOS ? installHint() : ''}
+    <section class="panel danger"><h3>Reset progress</h3>
+      ${resetOpen
+        ? `<form data-form="reset" class="resetform"><p class="small">This erases <b>all XP, levels, streaks, badges, boss records and card history</b> for this account on every device. Your nickname stays. Type <b>RESET</b> to confirm.</p>
+            <input name="confirm" autocomplete="off" autocapitalize="characters" placeholder="RESET"><div class="btnrow"><button class="btn bad">Erase everything</button><button type="button" class="btn ghost" data-act="resetcancel">Cancel</button></div></form>`
+        : `<p class="muted small">Start again from Level 1 with no history.</p><button class="btn ghost" data-act="resetopen">Reset all progress…</button>`}
+    </section>
     <p class="muted small center">${APP_NAME} · version ${esc(VERSION)} · ${DATA.cards.length} cards</p>`;
 }
 function installHint() {
@@ -712,8 +728,10 @@ const actions = {
   signout: async () => {
     await pushNow();
     try { await sync.signOut(); } catch { /* offline */ }
-    LS.del('cq.uid'); uid = null; state = null; screen = 'login'; loginMsg = ''; render();
+    LS.del('cq.uid'); uid = null; state = null; pulled = false; screen = 'login'; loginMsg = ''; render();
   },
+  resetopen: () => { resetOpen = true; render(); },
+  resetcancel: () => { resetOpen = false; render(); },
   update: () => { updateRequested = true; updateWorker?.postMessage('skipWaiting'); },
   reset: async () => {
     const email = $('input[name=email]')?.value;
@@ -734,6 +752,16 @@ async function onSubmit(e) {
     if (ok) { session.feedback.recorded = true; answer(true, f); }
     else sfx.wrong();
     render();
+  } else if (kind === 'reset') {
+    if (String(data.confirm || '').trim().toUpperCase() !== 'RESET') { toast('Type RESET to confirm'); return; }
+    const nick = state.nickname;
+    state = C.newState();
+    state.nickname = nick; state.epoch = Date.now(); state.updatedAt = Date.now();
+    LS.set('cq.state.' + uid, state);
+    resetOpen = false; lastDay = null; tab = 'home';
+    dayRollover(); render();
+    await pushNow();
+    toast(syncStatus === 'synced' || LOCAL ? 'All progress erased. Fresh start! 🧪' : 'Erased on this phone; will sync when online.');
   } else if (kind === 'nick') {
     state.nickname = data.nick.trim() || state.nickname; save(); toast('Saved ✓'); render();
   } else if (kind === 'onboard') {
@@ -742,10 +770,9 @@ async function onSubmit(e) {
     busy = true; loginMsg = ''; render();
     try {
       const u = await sync.signIn(data.email, data.password);
-      if (u.uid === PARENT_UID) { location.href = 'dashboard.html'; return; }
       uid = u.uid; LS.set('cq.uid', uid);
       state = C.normalizeState(LS.get('cq.state.' + uid));
-      try { state = C.mergeStates(state, await withTimeout(sync.pullState(uid), 12000)); syncStatus = 'synced'; lastSynced = Date.now(); } catch (err) { console.warn(err); }
+      try { state = C.mergeStates(state, await withTimeout(sync.pullState(uid), 12000)); pulled = true; syncStatus = 'synced'; lastSynced = Date.now(); } catch (err) { console.warn(err); }
       LS.set('cq.state.' + uid, state);
       busy = false;
       if (!state.nickname) { screen = 'onboard'; render(); } else startApp();
