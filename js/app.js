@@ -438,11 +438,12 @@ function questionBody(card, item, fb, revealed) {
 function renderSession() {
   const s = session, item = s.queue[s.i], card = CARDS.get(item.id);
   const fb = s.feedback;
-  let actions = '';
+  let actions = '', hint = '';
   if (card.type === 'qa' || card.type === 'cloze') {
     actions = s.revealed
       ? `<button class="btn bad big" data-act="grade" data-ok="0">✗ Missed</button><button class="btn good big" data-act="grade" data-ok="1">✓ Got it</button>`
       : `<button class="btn primary big wide" data-act="reveal">Show answer</button>`;
+    if (!s.revealed) hint = `<p class="hint">🧠 No typing needed. Say your answer in your head or out loud, then tap <b>Show answer</b> and mark yourself honestly.</p>`;
   } else if (fb) {
     actions = card.type === 'type' && !fb.correct && !fb.recorded
       ? `<button class="btn ghost big" data-act="override">I was right</button><button class="btn primary big" data-act="typedcontinue">Continue</button>`
@@ -458,6 +459,7 @@ function renderSession() {
     <div class="cardwrap"><article class="card t-${card.type}">
       ${cardChips(card, item, s.mode === 'cram' ? '<span class="chip">Practice</span>' : '')}
       ${questionBody(card, item, fb, s.revealed)}
+      ${hint}
     </article></div>
     <div class="actions">${actions}</div>
   </div>`;

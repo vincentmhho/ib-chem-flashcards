@@ -243,6 +243,8 @@ input:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
 .q { font-size: 1.22rem; font-weight: 650; line-height: 1.4; }
 .tflabel { display: block; font-size: 0.8rem; font-weight: 700; color: var(--accent2); margin-bottom: 4px; text-transform: uppercase; letter-spacing: 0.04em; }
 .ans { margin-top: 14px; padding: 12px 14px; border-radius: 14px; background: rgba(124, 92, 255, 0.14); font-size: 1.05rem; animation: fade 0.25s; }
+.hint { margin: 16px 0 0; padding: 10px 12px; border-radius: 12px; background: rgba(255, 255, 255, 0.05); font-size: 0.85rem; color: var(--muted); }
+.hint b { color: var(--text); }
 .expl { margin-top: 12px; font-size: 0.9rem; color: var(--muted); line-height: 1.45; animation: fade 0.25s; }
 .blank { display: inline-block; min-width: 2.6em; text-align: center; border-bottom: 3px solid var(--accent); color: var(--accent); margin: 0 2px; }
 .fill { display: inline-block; padding: 0 6px; border-radius: 8px; background: rgba(52, 211, 153, 0.2); color: var(--good); animation: fade 0.25s; }
