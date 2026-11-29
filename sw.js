@@ -1,5 +1,5 @@
 // ChemQuest service worker: offline-first. VERSION and SHELL are rewritten by tools/build.mjs.
-const VERSION = 'bd25a4da58';
+const VERSION = '93a38d238f';
 const CACHE = `chemquest-${VERSION}`;
 const CDN_CACHE = 'chemquest-cdn';
 const SHELL = [

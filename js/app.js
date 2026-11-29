@@ -17,7 +17,7 @@ let uid = null, state = null;
 let tab = 'home', screen = null;        // screen: 'login' | 'onboard' | 'session' | 'summary' | 'boss' | 'bossEnd'
 let session = null, boss = null, sheet = null, loginMsg = '', busy = false;
 let syncStatus = LOCAL ? 'local' : 'offline', lastSynced = null;
-let updateWorker = null;
+let updateWorker = null, updateRequested = false;
 const celebrations = [];
 const today = () => C.dayKey();
 
@@ -144,8 +144,9 @@ function registerSW() {
     if (reg.waiting && navigator.serviceWorker.controller) offerUpdate(reg.waiting);
     reg.addEventListener('updatefound', () => watch(reg.installing));
   }).catch((e) => console.warn('SW registration failed', e));
-  let reloading = false;
-  navigator.serviceWorker.addEventListener('controllerchange', () => { if (!reloading) { reloading = true; location.reload(); } });
+  // Reload only when the user tapped "update". The first install also fires controllerchange
+  // (clients.claim), and reloading then would wipe a half-typed sign-in form.
+  navigator.serviceWorker.addEventListener('controllerchange', () => { if (updateRequested) { updateRequested = false; location.reload(); } });
 }
 function offerUpdate(w) { updateWorker = w; if (!screen) render(); }
 
@@ -711,7 +712,7 @@ const actions = {
     try { await sync.signOut(); } catch { /* offline */ }
     LS.del('cq.uid'); uid = null; state = null; screen = 'login'; loginMsg = ''; render();
   },
-  update: () => updateWorker?.postMessage('skipWaiting'),
+  update: () => { updateRequested = true; updateWorker?.postMessage('skipWaiting'); },
   reset: async () => {
     const email = $('input[name=email]')?.value;
     if (!email) { loginMsg = 'Type your email above first, then tap “Forgot password?”.'; return render(); }
